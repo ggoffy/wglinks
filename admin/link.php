@@ -33,13 +33,19 @@ switch($op) {
     case 'list':
     case 'check_urls':
     default:
+        $templateMain = 'wglinks_admin_link.tpl';
         $GLOBALS['xoTheme']->addScript(\WGLINKS_URL . '/assets/js/jquery.js');
         $GLOBALS['xoTheme']->addScript(\WGLINKS_URL . '/assets/js/jquery-ui.js');
         $GLOBALS['xoTheme']->addScript(\WGLINKS_URL . '/assets/js/sortable-links.js');
         $GLOBALS['xoTheme']->addStylesheet( \WGLINKS_URL . '/assets/css/admin/style.css', null );
-        $templateMain = 'wglinks_admin_link.tpl';
+
         $GLOBALS['xoopsTpl']->assign('navigation', $adminObject->renderNavigation('link.php'));
         $GLOBALS['xoopsTpl']->assign('buttons', $adminObject->renderButton('left'));
+
+        // check curl_init
+        $GLOBALS['xoopsTpl']->assign('curl_init_exist', function_exists('curl_init'));
+
+        // get data
         $linksCount = $linkHandler->getCountLinks();
         $linksAll = $linkHandler->getAllLinks();
         $GLOBALS['xoopsTpl']->assign('links_count', $linksCount);
@@ -54,7 +60,7 @@ switch($op) {
         if ('check_urls' === $op) {
             set_time_limit(0);
             $GLOBALS['xoopsTpl']->assign('links_listcheck', true);
-            $sslVerifyPeer = (bool)$helper->getConfig('ssl_verifypeer');
+            $sslVerifyPeer = $helper->getConfig('ssl_verifypeer');
         }
         // Table view links
         if($linksCount > 0) {

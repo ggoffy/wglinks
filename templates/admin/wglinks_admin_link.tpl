@@ -4,8 +4,9 @@
 <div class="floatleft">
     <div class="xo-buttons">
         <a class="ui-corner-all tooltip" href="link.php?op=new" title="<{$smarty.const._AM_WGLINKS_ADD_LINK}>"><i class='fa fa-plus-square wglinks-i'></i><{$smarty.const._AM_WGLINKS_ADD_LINK}></a>
-        &nbsp;
-        <a class="ui-corner-all tooltip" href="link.php?op=check_urls" title="<{$smarty.const._AM_WGLINKS_VALIDATE_LINK}>"><i class='fa fa-list-check wglinks-i'></i><{$smarty.const._AM_WGLINKS_VALIDATE_LINK}></a>
+        <{if $curl_init_exist|default:false}>
+            <a style="margin-left:10px;" class="ui-corner-all tooltip" href="link.php?op=check_urls" title="<{$smarty.const._AM_WGLINKS_VALIDATE_LINK}>"><i class='fa fa-list-check wglinks-i'></i><{$smarty.const._AM_WGLINKS_VALIDATE_LINK}></a>
+        <{/if}>
     </div>
 </div>
 

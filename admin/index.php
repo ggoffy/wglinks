@@ -18,7 +18,7 @@
  * @author         XOOPS on Wedega - Email:<webmaster@wedega.com> - Website:<https://xoops.wedega.com>
  */
 
-use XoopsModules\Wglinks\Common;
+use Xoops\ModuleTools\Common;
 
 include_once __DIR__ . '/header.php';
 // Count elements
@@ -34,7 +34,7 @@ $adminObject->addInfoBoxLine(\sprintf('<label>' . \_AM_WGLINKS_THEREARE_LINKS . 
 
 // Upload Folders
 $folder = [];
-$configurator = new Common\Configurator();
+$configurator = new Common\Configurator($helper->path());
 if ($configurator->uploadFolders) {
     foreach (\array_keys($configurator->uploadFolders) as $i) {
         $folder[] = $configurator->uploadFolders[$i];

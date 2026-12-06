@@ -22,7 +22,7 @@
 defined('XOOPS_ROOT_PATH') || exit('Restricted access');
 
 use XoopsModules\Wglinks;
-use XoopsModules\Wglinks\Common;
+use Xoops\ModuleTools\Common;
 
 /**
  * @param  \XoopsModule $module
@@ -31,7 +31,7 @@ use XoopsModules\Wglinks\Common;
 function xoops_module_pre_install_wglinks(\XoopsModule $module): bool
 {
     require \dirname(__DIR__) . '/preloads/autoloader.php';
-    $utility = new Wglinks\Utility();
+    $utility = new Common\SysUtility();
 
     //check for minimum XOOPS version
     $xoopsSuccess = $utility::checkVerXoops($module);
@@ -60,11 +60,11 @@ function xoops_module_install_wglinks(\XoopsModule $module) : bool
     $moduleDirName = \basename(\dirname(__DIR__));
 
     /** @var Wglinks\Helper $helper */
-    /** @var Wglinks\Utility $utility */
+    /** @var Common\SysUtility $utility */
     /** @var Common\Configurator $configurator */
     $helper       = Wglinks\Helper::getInstance();
-    $utility      = new Wglinks\Utility();
-    $configurator = new Common\Configurator();
+    $utility      = new Common\SysUtility();
+    $configurator = new Common\Configurator($helper->path());
 
     // Load language files
     $helper->loadLanguage('admin');

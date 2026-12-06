@@ -1,4 +1,5 @@
-<?php
+<?php declare(strict_types=1);
+
 /**
  * You may not change or alter any portion of this comment or credits
  * of supporting developers from this source code or any supporting source code
@@ -7,23 +8,43 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  *
- * @copyright       The XOOPS Project http://sourceforge.net/projects/xoops/
- * @license         GNU GPL 2 (http://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
- * @package
- * @since           2.5.9
+ * @copyright       The XOOPS Project https://xoops.org/
+ * @license         GNU GPL 2 (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
+ * @since           2.5.11
  * @author          Michael Beck (aka Mamba)
  */
 
+use Xmf\Database\TableLoad;
+use Xmf\Module\Helper;
+use Xmf\Yaml;
 use XoopsModules\Wglinks;
-use XoopsModules\Wglinks\Common;
+use Xoops\ModuleTools\Common;
 
-require \dirname(__DIR__, 3) . '/mainfile.php';
-include \dirname(__DIR__) . '/preloads/autoloader.php';
+require_once dirname(__DIR__, 3) . '/include/cp_header.php';
+require \dirname(__DIR__) . '/preloads/autoloader.php';
+
 $op = \Xmf\Request::getCmd('op');
+
+$moduleDirName      = \basename(\dirname(__DIR__));
+$moduleDirNameUpper = \mb_strtoupper($moduleDirName);
+
+$helper = Wglinks\Helper::getInstance();
+// Load language files
+$helper->loadLanguage('common');
 
 switch ($op) {
     case 'load':
-        loadSampleData();
+        if (\Xmf\Request::hasVar('ok', 'REQUEST') && 1 == $_REQUEST['ok']) {
+            if (!$GLOBALS['xoopsSecurity']->check()) {
+                \redirect_header('../admin/index.php', 3, \implode(',', $GLOBALS['xoopsSecurity']->getErrors()));
+            }
+            loadSampleData();
+        } else {
+            xoops_cp_header();
+            echo '<div style="margin:20px"></div>';
+            xoops_confirm(['ok' => 1, 'op' => 'load'], 'index.php', \constant('_CO_WGLINKS_ADD_SAMPLEDATA_OK'), \constant('_CO_WGLINKS_CONFIRM'));
+            xoops_cp_footer();
+        }
         break;
     case 'save':
         saveSampleData();
@@ -31,82 +52,104 @@ switch ($op) {
 }
 
 // XMF TableLoad for SAMPLE data
-
 function loadSampleData(): void
 {
-    $moduleDirName      = \basename(\dirname(__DIR__));
-    $moduleDirNameUpper = \mb_strtoupper($moduleDirName);
+    global $xoopsConfig;
+
     $helper             = Wglinks\Helper::getInstance();
-    $utility            = new Wglinks\Utility();
-    $configurator       = new Common\Configurator();
-    // Load language files
-    $helper->loadLanguage('admin');
-    $helper->loadLanguage('modinfo');
-    $helper->loadLanguage('common');
+    $moduleDirName      = \basename(\dirname(__DIR__));
 
-    //    $items = \Xmf\Yaml::readWrapped('quotes_data.yml');
-    //    \Xmf\Database\TableLoad::truncateTable($moduleDirName . '_quotes');
-    //    \Xmf\Database\TableLoad::loadTableFromArray($moduleDirName . '_quotes', $items);
+    $utility      = new Xoops\ModuleTools\Common\SysUtility();
+    $configurator = new Common\Configurator($helper->path());
 
-    $tables = \Xmf\Module\Helper::getHelper($moduleDirName)->getModule()->getInfo('tables');
+    $tables = Helper::getHelper($moduleDirName)->getModule()->getInfo('tables');
 
+    $language = 'english/';
+    if (\is_dir(__DIR__ . '/' . $xoopsConfig['language'])) {
+        $language = $xoopsConfig['language'] . '/';
+    }
+
+    // load module tables
     foreach ($tables as $table) {
-        $tabledata = \Xmf\Yaml::readWrapped($table . '.yml');
-        \Xmf\Database\TableLoad::truncateTable($table);
-        \Xmf\Database\TableLoad::loadTableFromArray($table, $tabledata);
+        $tabledata = Yaml::readWrapped($language . $table . '.yml');
+        TableLoad::truncateTable($table);
+        TableLoad::loadTableFromArray($table, $tabledata);
     }
 
     // load permissions
     $table     = 'group_permission';
-    $tabledata = \Xmf\Yaml::readWrapped($table . '.yml');
-    $mid       = \Xmf\Module\Helper::getHelper($moduleDirName)->getModule()->getVar('mid');
+    $tabledata = Yaml::readWrapped($language . $table . '.yml') ?? [];
+    if (!\is_array($tabledata)) {
+        // guard if yml is empty
+        $tabledata = [];
+    }
+    $mid       = Helper::getHelper($moduleDirName)->getModule()->getVar('mid');
     loadTableFromArrayWithReplace($table, $tabledata, 'gperm_modid', $mid);
 
     //  ---  COPY test folder files ---------------
     if (\count($configurator->copyTestFolders) > 0) {
-        //        $file =  \dirname(__DIR__) . '/testdata/images/';
         foreach (\array_keys($configurator->copyTestFolders) as $i) {
             $src  = $configurator->copyTestFolders[$i][0];
             $dest = $configurator->copyTestFolders[$i][1];
             $utility::rcopy($src, $dest);
         }
     }
-
     \redirect_header('../admin/index.php', 1, \constant('_CO_WGLINKS_SAMPLEDATA_SUCCESS'));
 }
 
 function saveSampleData(): void
 {
+    global $xoopsConfig;
+
+    $helper             = Wglinks\Helper::getInstance();
+    $configurator = new Common\Configurator($helper->path());
+
     $moduleDirName      = \basename(\dirname(__DIR__));
-    $moduleDirNameUpper = \mb_strtoupper($moduleDirName);
 
-    $tables = \Xmf\Module\Helper::getHelper($moduleDirName)->getModule()->getInfo('tables');
+    $tables = Helper::getHelper($moduleDirName)->getModule()->getInfo('tables');
 
+    $languageFolder = __DIR__ . '/' . $xoopsConfig['language'];
+    if (!\file_exists($languageFolder . '/')) {
+        Xoops\ModuleTools\Common\SysUtility::createFolder($languageFolder . '/');
+    }
+    $exportFolder = $languageFolder . '/Exports-' . date('Y-m-d-H-i-s') . '/';
+    Xoops\ModuleTools\Common\SysUtility::createFolder($exportFolder);
+
+    // save module tables
     foreach ($tables as $table) {
-        \Xmf\Database\TableLoad::saveTableToYamlFile($table, $table . '_' . date('Y-m-d H-i-s') . '.yml');
+        TableLoad::saveTableToYamlFile($table, $exportFolder . $table . '.yml');
     }
 
-    $criteria = new \CriteriaCompo();
-    $criteria->add(new \Criteria('gperm_modid', \Xmf\Module\Helper::getHelper($moduleDirName)->getModule()->getVar('mid')));
+    // save permissions
+    $skipColumns = [];
+    $criteria    = new \CriteriaCompo();
+    $criteria->add(new \Criteria('gperm_modid', Helper::getHelper($moduleDirName)->getModule()->getVar('mid')));
     $skipColumns[] = 'gperm_id';
-    \Xmf\Database\TableLoad::saveTableToYamlFile('group_permission', 'group_permission_' . date('Y-m-d H-i-s') . '.yml', $criteria, $skipColumns);
+    TableLoad::saveTableToYamlFile('group_permission', $exportFolder . 'group_permission.yml', $criteria, $skipColumns);
     unset($criteria);
 
-    \redirect_header('../admin/index.php', 1, \constant('_CO_WGLINKS_SAMPLEDATA_SUCCESS'));
+    //  ---  COPY test folder files ---------------
+    if (\count($configurator->copyTestFolders) > 0) {
+        foreach (\array_keys($configurator->copyTestFolders) as $i) {
+            $src  = $configurator->copyTestFolders[$i][1];
+            $dest = $configurator->copyTestFolders[$i][0];
+            Xoops\ModuleTools\Common\SysUtility::rcopy($src, $dest);
+        }
+    }
+    \redirect_header('../admin/index.php', 1, \constant('_CO_WGLINKS_SAVE_SAMPLEDATA_SUCCESS'));
 }
 
 function exportSchema(): void
 {
+    $moduleDirName      = \basename(\dirname(__DIR__));
+
     try {
-        $moduleDirName      = \basename(\dirname(__DIR__));
-        $moduleDirNameUpper = \mb_strtoupper($moduleDirName);
-
-        $migrate = new \Xmf\Database\Migrate($moduleDirName);
-        $migrate->saveCurrentSchema();
-
-        \redirect_header('../admin/index.php', 1, \constant('_CO_WGLINKS_EXPORT_SCHEMA_SUCCESS'));
-    }
-    catch (\Exception $e) {
+        // TODO set exportSchema
+        //        $migrate = new Wglinks\Migrate($moduleDirName);
+        //        $migrate->saveCurrentSchema();
+        //
+        //        \redirect_header('../admin/index.php', 1, \constant('_CO_WGLINKS_EXPORT_SCHEMA_SUCCESS'));
+    } catch (\Exception $e) {
         exit(\constant('_CO_WGLINKS_EXPORT_SCHEMA_ERROR'));
     }
 }
@@ -120,21 +163,17 @@ function exportSchema(): void
  *                       Each element of the outer array represents a single table row.
  *                       Each row is an associative array in 'column' => 'value' format.
  * @param string $search name of column for which the value should be replaced
- * @param string $replace
+ * @param        $replace
  * @return int number of rows inserted
  * @throws Exception
  */
-function loadTableFromArrayWithReplace(string $table, array $data, string $search, string $replace): int
+function loadTableFromArrayWithReplace(string $table, array $data, string $search, $replace): int
 {
-    $db = \XoopsDatabaseFactory::getDatabaseConnection();
-
+    $db            = \XoopsDatabaseFactory::getDatabaseConnection();
     $prefixedTable = $db->prefix($table);
     $count         = 0;
-
-    $sql = 'DELETE FROM ' . $prefixedTable . ' WHERE `' . $search . '`=' . $db->quote($replace);
-
-    $result = $db->exec($sql);
-
+    $sql           = 'DELETE FROM ' . $prefixedTable . ' WHERE `' . $search . '`=' . $db->quote($replace);
+    $db->exec($sql);
     foreach ($data as $row) {
         $insertInto  = 'INSERT INTO ' . $prefixedTable . ' (';
         $valueClause = ' VALUES (';
@@ -146,7 +185,6 @@ function loadTableFromArrayWithReplace(string $table, array $data, string $searc
                 $insertInto  .= ', ';
                 $valueClause .= ', ';
             }
-
             $insertInto .= $column;
             if ($search === $column) {
                 $valueClause .= $db->quote($replace);
@@ -154,9 +192,7 @@ function loadTableFromArrayWithReplace(string $table, array $data, string $searc
                 $valueClause .= $db->quote($value);
             }
         }
-
-        $sql = $insertInto . ') ' . $valueClause . ')';
-
+        $sql    = $insertInto . ') ' . $valueClause . ')';
         $result = $db->exec($sql);
         if (false !== $result) {
             ++$count;

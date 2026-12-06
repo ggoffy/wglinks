@@ -21,11 +21,9 @@
 defined('XOOPS_ROOT_PATH') || exit('Restricted access');
 
 use XoopsModules\Wglinks;
-use XoopsModules\Wglinks\Common\ {
-    Configurator,
-    Migrate,
-    MigrateHelper
-};
+use XoopsModules\Wgfilemanager\Common\MigrateHelper;
+use Xoops\ModuleTools\Common;
+use Xmf\Database\Migrate;
 
 /**
  * Prepares system prior to attempting to install module
@@ -35,7 +33,7 @@ use XoopsModules\Wglinks\Common\ {
  */
 function xoops_module_pre_update_wglinks(\XoopsModule $module): bool
 {
-    $utility = new Wglinks\Utility();
+    $utility = new Common\SysUtility();
 
     $xoopsSuccess = $utility::checkVerXoops($module);
     $phpSuccess   = $utility::checkVerPhp($module);
@@ -61,8 +59,7 @@ function xoops_module_update_wglinks($module, $prev_version = null): ?bool
     xoops_module_install_wglinks($module);
 
     // update DB corresponding to sql/mysql.sql
-    $configurator = new Configurator();
-    $migrate = new Migrate($configurator);
+    $migrate = new Migrate($moduleDirName);
 
     $fileSql = \XOOPS_ROOT_PATH . '/modules/' . $moduleDirName . '/sql/mysql.sql';
     // ToDo: add function setDefinitionFile to .\class\libraries\vendor\xoops\xmf\src\Database\Migrate.php
